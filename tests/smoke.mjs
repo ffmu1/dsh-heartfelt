@@ -23,7 +23,7 @@ for (const path of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'RE
 const zhMeta = JSON.parse(read('locale/zh.json'))
 assert.equal(zhMeta.meta.title, '心里话')
 assert.ok(zhMeta.meta.description.includes('首次同意后'))
-assert.ok(zhMeta.meta.description.includes('无每日上限'))
+assert.ok(zhMeta.meta.description.includes('不设每日上限'))
 const icon = read('icon.svg')
 assert.ok(icon.startsWith('<svg ') && icon.includes('</svg>'))
 assert.ok(!/<script|<style|<foreignObject|<image|<text\b|on\w+=/i.test(icon))
@@ -229,8 +229,8 @@ assert.equal(clientSource.includes("className: 'hf-limit-select'"), false)
 assert.equal(clientSource.includes('onClick: () => requestSummary'), false)
 
 // ── Local redaction before any excerpt could leave the client ──────────
-const redacted = api.redactSensitive('mail me at a.b@example.com or 13812345678; key sk-ABCDEFGH12345678 password=hunter2 https://user:pass@example.com/path C:\\Users\\alice\\notes')
-for (const secret of ['a.b@example.com', '13812345678', 'sk-ABCDEFGH12345678', 'hunter2', 'user:pass', 'alice']) {
+const redacted = api.redactSensitive('mail me at a.b@example.com or 13812345678; key sk-ABCDEFGH12345678 password=hunter2 https://user:pass@example.com/path C:\\Users\\seventeen\\notes')
+for (const secret of ['a.b@example.com', '13812345678', 'sk-ABCDEFGH12345678', 'hunter2', 'user:pass', 'seventeen']) {
   assert.equal(redacted.includes(secret), false, `sensitive value leaked: ${secret}`)
 }
 const longPem = '-----BEGIN PRIVATE KEY-----\n' + 'A'.repeat(420) + '\n-----END PRIVATE KEY-----'
@@ -244,6 +244,22 @@ assert.equal(api.estimateCostCny({ inputTokens: 1_000_000, outputTokens: 0 }), 2
 assert.equal(api.estimateCostCny({ inputTokens: 0, outputTokens: 1_000_000 }), 8)
 assert.equal(api.estimateCostCny({ cacheReadTokens: 1_000_000 }), 0.04)
 assert.equal(api.estimateCostCny({ cacheWriteTokens: 1_000_000 }), 2)
+const oldBudget = { day: '2026-12-19', attempts: 99, successes: 88, inputTokens: 9000, cacheReadTokens: 800, cacheWriteTokens: 3, outputTokens: 700, limit: 0 }
+const newBudget = api.mergeHostBudget(oldBudget, { day: '2026-12-20', attempts: 2, successes: 1, inputTokens: 30, cacheReadTokens: 10, cacheWriteTokens: 0, outputTokens: 8, limit: 0 })
+assert.equal(newBudget.day, '2026-12-20')
+assert.equal(newBudget.attempts, 2)
+assert.equal(newBudget.successes, 1)
+assert.equal(newBudget.inputTokens, 30)
+assert.equal(newBudget.cacheReadTokens, 10)
+assert.equal(newBudget.outputTokens, 8)
+const sameBudget = api.mergeHostBudget(newBudget, { day: '2026-12-20', attempts: 5, successes: 3, inputTokens: 100, cacheReadTokens: 40, outputTokens: 20 })
+assert.equal(sameBudget.attempts, 5)
+assert.equal(sameBudget.inputTokens, 100)
+assert.equal(sameBudget.outputTokens, 20)
+const healedBudget = api.mergeHostBudget({ ...sameBudget, attempts: 99, inputTokens: 9999 }, { day: '2026-12-20', attempts: 3, successes: 2, inputTokens: 50, cacheReadTokens: 20, outputTokens: 10 })
+assert.equal(healedBudget.attempts, 3)
+assert.equal(healedBudget.inputTokens, 50)
+assert.equal(healedBudget.outputTokens, 10)
 assert.equal(api.normalizedSummaryText('嗯，先缓一缓！'), '嗯先缓一缓')
 assert.equal(api.summarySimilarity('嗯，先缓一缓。', '嗯 先缓一缓'), 1)
 assert.ok(api.summarySimilarity('版本号这块先缓一缓，回头把状态文档和说明一起理清楚', '版本引用这块先放一放，回头把状态文档和说明一起理清楚') >= 0.6)
