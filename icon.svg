@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="heartfelt-bubble" x1="7" y1="5" x2="29" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3AAEC5"/>
+      <stop offset="1" stop-color="#6E78D8"/>
+    </linearGradient>
+  </defs>
+  <path d="M10.4 6.3h15.2a5.1 5.1 0 0 1 5.1 5.1v9.8a5.1 5.1 0 0 1-5.1 5.1h-6.9l-5.3 4.65c-.74.65-1.9.12-1.9-.88v-3.77h-1.1a5.1 5.1 0 0 1-5.1-5.1v-9.8a5.1 5.1 0 0 1 5.1-5.1Z" fill="url(#heartfelt-bubble)"/>
+  <path d="M18 22.55c-.3-.25-4.1-3.02-4.1-6.08 0-1.62 1.2-2.82 2.74-2.82.54 0 1.04.18 1.36.52.32-.34.82-.52 1.36-.52 1.54 0 2.74 1.2 2.74 2.82 0 3.06-3.8 5.83-4.1 6.08Z" fill="#FFFFFF"/>
+</svg>
