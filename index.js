@@ -25,8 +25,14 @@ const MAX_REPLY_CONTEXT_CHARS = 800
 const MAX_TRANSIENT_ATTEMPTS = 5
 const TRANSIENT_CODES = new Set(['TRANSPORT', 'TIMEOUT', 'RATE_LIMIT', 'SERVER', 'STREAM_CLOSED', 'AbortError', 'ABORTED'])
 const PROMPT_VERSION = 'heartfelt-summary-v6-after-reply'
-const CANDIDATE_PROVIDERS = ['deepseek-account', 'deepseek-official']
-const PREFERRED_MODELS = ['deepseek-flash']
+// Prefer the provider the user actually configured for the main chat. The
+// Volcengine route reuses DSH's stored ARK credential; this plugin never reads
+// or stores an API key itself. DeepSeek account/official remain fallback-only.
+const SUMMARY_ROUTES = [
+  { provider: 'volcengine', models: ['deepseek-v4-1-flash-261214'] },
+  { provider: 'deepseek-account', models: ['deepseek-flash'] },
+  { provider: 'deepseek-official', models: ['deepseek-flash'] },
+]
 const ALLOWED_DAILY_LIMITS = [0]
 const DEFAULT_DAILY_LIMIT = 0
 const RUNTIME_DIR = join(dirname(fileURLToPath(import.meta.url)), 'runtime')
@@ -245,7 +251,8 @@ export function apply(ctx) {
       if (routePromise === undefined) {
         routePromise = (async () => {
           const providerIds = llm.listProviders().map(provider => provider.id)
-          for (const provider of CANDIDATE_PROVIDERS) {
+          for (const route of SUMMARY_ROUTES) {
+            const provider = route.provider
             if (!providerIds.includes(provider)) continue
             let models = []
             try {
@@ -254,10 +261,25 @@ export function apply(ctx) {
               continue
             }
             const ids = models.map(model => typeof model === 'string' ? model : model?.id).filter(Boolean)
-            const model = PREFERRED_MODELS.find(candidate => ids.includes(candidate))
-            if (model !== undefined) return { provider, model }
+            const model = route.models.find(candidate => ids.includes(candidate))
+            if (model !== undefined) {
+              let reasoningEffort
+              try {
+                const info = await llm.resolveModelInfo(provider, model)
+                const efforts = Array.isArray(info?.reasoning?.efforts)
+                  ? info.reasoning.efforts.map(effort => typeof effort === 'string' ? effort : effort?.id).filter(Boolean)
+                  : []
+                if (efforts.length > 0) {
+                  reasoningEffort = ['off', 'none', 'minimal', 'low', 'medium', 'high'].find(level => efforts.includes(level))
+                } else if (provider === 'deepseek-account' || provider === 'deepseek-official') {
+                  reasoningEffort = 'off'
+                }
+              } catch { /* let prepareCall validate the default if capability lookup is unavailable */ }
+              logGate({ event: 'summary-route', provider, model, reasoningEffort: reasoningEffort ?? null })
+              return { provider, model, reasoningEffort }
+            }
           }
-          const error = new Error('No DeepSeek account or official API-key summarization route is available')
+          const error = new Error('No Volcengine or DeepSeek account/official summarization route is available')
           error.code = 'HEARTFELT_SUMMARY_UNAVAILABLE'
           throw error
         })().catch((error) => {
@@ -270,7 +292,7 @@ export function apply(ctx) {
 
     const summarizeOne = async (excerpt, previous, signal, sessionId = '', userMessage = '', assistantReply = '') => {
       const requestPauseGeneration = pauseGeneration
-      const { provider, model } = await chooseRoute()
+      const { provider, model, reasoningEffort } = await chooseRoute()
       // A switch-off that happened while route discovery was pending must
       // invalidate this request even if the switch turned back on before it
       // resumed: a pre-pause request must never come back to life.
@@ -307,13 +329,14 @@ export function apply(ctx) {
         saveUsage(usage)
       }
       const attemptOnce = async () => {
-        const prepared = await llm.prepareCall({
+        const callConfig = {
           provider,
           model,
-          reasoningEffort: 'off',
           temperature: 0.45,
-          maxTokens: MAX_OUTPUT_TOKENS,
-        }, signal)
+          maxTokens: reasoningEffort === undefined || reasoningEffort === 'off' ? MAX_OUTPUT_TOKENS : 1024,
+        }
+        if (reasoningEffort !== undefined) callConfig.reasoningEffort = reasoningEffort
+        const prepared = await llm.prepareCall(callConfig, signal)
         const options = {
           ...prepared.config,
           purpose: 'heartfelt-summary',
@@ -643,5 +666,6 @@ export function apply(ctx) {
 export const __test = {
   SUMMARY_ROUTE, SUMMARY_SYSTEM, PROMPT_VERSION, MAX_OUTPUT_TOKENS,
   MAX_TRANSIENT_ATTEMPTS, TRANSIENT_CODES,
+  SUMMARY_ROUTES,
   errorCode, errorStatus, tidySummary, addTokenUsage,
 }
