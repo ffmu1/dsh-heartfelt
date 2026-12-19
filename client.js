@@ -349,6 +349,20 @@ window.__ModuleLoader__.load({
 
     let budgetSnapshot = readBudget()
     const budgetListeners = new Set()
+    function mergeHostBudget(current, info) {
+      const day = typeof info.day === 'string' && info.day !== '' ? info.day : current.day
+      return {
+        ...current,
+        day,
+        attempts: safeCount(info.attempts),
+        successes: safeCount(info.successes),
+        inputTokens: safeCount(info.inputTokens),
+        cacheReadTokens: safeCount(info.cacheReadTokens),
+        cacheWriteTokens: safeCount(info.cacheWriteTokens),
+        outputTokens: safeCount(info.outputTokens),
+        ...(ALLOWED_DAILY_LIMITS.includes(info.limit) ? { limit: info.limit } : {}),
+      }
+    }
     function notifyBudget() {
       for (const listener of [...budgetListeners]) listener()
     }
@@ -381,17 +395,7 @@ window.__ModuleLoader__.load({
       },
       syncFromHost(info) {
         if (info === null || typeof info !== 'object') return
-        budgetSnapshot = {
-          ...budgetSnapshot,
-          ...(typeof info.day === 'string' && info.day !== '' ? { day: info.day } : {}),
-          attempts: Math.max(budgetSnapshot.attempts, safeCount(info.attempts)),
-          successes: Math.max(budgetSnapshot.successes, safeCount(info.successes)),
-          inputTokens: Math.max(budgetSnapshot.inputTokens, safeCount(info.inputTokens)),
-          cacheReadTokens: Math.max(budgetSnapshot.cacheReadTokens, safeCount(info.cacheReadTokens)),
-          cacheWriteTokens: Math.max(budgetSnapshot.cacheWriteTokens, safeCount(info.cacheWriteTokens)),
-          outputTokens: Math.max(budgetSnapshot.outputTokens, safeCount(info.outputTokens)),
-          ...(ALLOWED_DAILY_LIMITS.includes(info.limit) ? { limit: info.limit } : {}),
-        }
+        budgetSnapshot = mergeHostBudget(budgetSnapshot, info)
         persistBudget()
         notifyBudget()
       },
@@ -1712,6 +1716,7 @@ window.__ModuleLoader__.load({
         SOFT_RETRY_CODES,
         consent,
         budget,
+        mergeHostBudget,
         clearSummaryCache,
         CONSENT_KEY,
         BUDGET_KEY,
