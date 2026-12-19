@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Heartfelt",
+    "description": "Independent third-party plugin, not an official DeepSeek plugin. Adds a playful little-fish inner voice to the right sidebar that responds to your latest message and shows only successfully generated short Chinese reflections; they may be inaccurate and are not the model's literal words. After first-use consent, it reads the newest user message, the current assistant reply, and up to about 156 characters of reasoning excerpt, sending them to your signed-in DeepSeek account or official API key; this may cost money, and Google/Bing are not used. Only the newest turn is processed, with no daily cap; switching off stops work immediately. Summaries are cached locally and can be cleared; consent can be withdrawn."
+  }
+}
